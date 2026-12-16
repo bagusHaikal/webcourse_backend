@@ -13,7 +13,7 @@ statis di frontend: katalog kursus, auth, keranjang, checkout, progres belajar.
 - Frontend: `../tim_esemka/website_course` (Vite SPA, repo terpisah)
 - Stack database lokal: `../dbwebCourse/docker-compose.yml`
 
-Status: **Fase 0, 1, & 2 selesai**. Auth & Courses API lengkap.
+Status: **Fase 0, 1, 2, & 3 selesai**. Auth, Courses, Cart & Wishlist API lengkap.
 
 ## Stack
 
@@ -30,7 +30,7 @@ Status: **Fase 0, 1, & 2 selesai**. Auth & Courses API lengkap.
 ```bash
 npm run devStart   # nodemon server.js
 npm start          # node server.js (produksi)
-npm test           # 23 self-check (3 Fase 0 + 12 Fase 1 + 8 Fase 2); butuh DB hidup
+npm test           # 43 self-check (3 Fase 0 + 12 Fase 1 + 8 Fase 2 + 10 Cart + 10 Wishlist); butuh DB hidup
 npm run db:seed    # seed 4 kursus + 4 instructor (idempoten)
 ```
 
@@ -55,21 +55,32 @@ webcourse_backend/
 │       │   ├── schema.js  # Zod: register, login, refresh, logout
 │       │   ├── service.js # bcrypt, JWT, refresh token CRUD
 │       │   └── routes.js  # 5 endpoint auth
-│       └── courses/
-│           ├── schema.js  # Zod: list query, slug param
-│           ├── service.js # query courses list/detail/curriculum
-│           └── routes.js  # 3 endpoint courses
+│       ├── courses/
+│       │   ├── schema.js  # Zod: list query, slug param
+│       │   ├── service.js # query courses list/detail/curriculum
+│       │   └── routes.js  # 3 endpoint courses
+│       ├── cart/
+│       │   ├── schema.js  # Zod: courseId param & body
+│       │   ├── service.js # CRUD cart (join courses untuk detail)
+│       │   └── routes.js  # GET/POST/DELETE /api/cart
+│       └── wishlist/
+│           ├── schema.js  # Zod: courseId param & body
+│           ├── service.js # CRUD wishlist (join courses untuk detail)
+│           └── routes.js  # GET/POST/DELETE /api/wishlist
 ├── scripts/seed.js        # data dari website_course/src/data/
 ├── tests/
 │   ├── app.test.js        # 3 test Fase 0
 │   ├── auth.test.js       # 12 test Fase 1
-│   └── courses.test.js    # 8 test Fase 2
+│   ├── courses.test.js    # 8 test Fase 2
+│   ├── cart.test.js       # 10 test Fase 3
+│   └── wishlist.test.js   # 10 test Fase 3
 ├── prd.md
 └── .env / .env.example    # .env diabaikan git
 ```
 
 Module baru mengikuti pola `src/modules/<nama>/` (schema Zod, service, routes).
 Modul auth & courses sudah lengkap — `/api/auth/*` & `/api/courses/*` siap pakai.
+Modul cart & wishlist sudah lengkap — `/api/cart/*` & `/api/wishlist/*` siap pakai.
 
 ## Konvensi
 
@@ -170,7 +181,17 @@ Modul auth & courses sudah lengkap — `/api/auth/*` & `/api/courses/*` siap pak
 - Format response kompatibel frontend: `priceOriginal`, `priceDiscount`, `price`, `lessons`, `image`, `curriculum[]`, `curriculumSummary`, `meta`, `overview`, `learnings`, `facts`
 - `npm test` → 23 pass (3 Fase 0 + 12 Fase 1 + 8 Fase 2)
 
-**Fase berikutnya:** cart/wishlist, orders + Midtrans, learning, instructor/admin, sertifikat (lihat `prd.md` §14)
+**Fase 3 — selesai (10 Des 2026)**
+- `GET /api/cart` → list keranjang user (join courses: title, price, image); envelope `{data, meta}`
+- `POST /api/cart` → add course (idempoten via unique constraint `uq_cart_user_course`), validasi course published; 201 `{data: {courseId}}`
+- `DELETE /api/cart/:courseId` → hapus item, 404 bila tidak ada
+- `GET /api/wishlist` → list wishlist user (join courses: title, price, image); envelope `{data, meta}`
+- `POST /api/wishlist` → add course (idempoten via unique constraint `uq_wishlist_user_course`), validasi course published; 201 `{data: {courseId}}`
+- `DELETE /api/wishlist/:courseId` → hapus item, 404 bila tidak ada
+- Semua endpoint butuh `requireAuth` (Bearer access token)
+- `npm test` → 43 pass (3 Fase 0 + 12 Fase 1 + 8 Fase 2 + 10 Cart + 10 Wishlist)
+
+**Fase berikutnya:** orders + Midtrans, learning, instructor/admin, sertifikat (lihat `prd.md` §14)
 
 Password seed: `Password123!` (development). Semua akun seed `role=instructor`, `is_verified=true`.
 
@@ -182,3 +203,4 @@ Password seed: `Password123!` (development). Semua akun seed `role=instructor`, 
 |---|---|---|
 | 8 Des 2026 | PRD backend, Fase 0, perbaikan compose DB, G1 | `prd.md` v1.1 diselaraskan ke 15 tabel aktual (bukan 9 tabel PRD lama): `orders`/`order_items`/`payments`/`enrollments`, cart/wishlist in-scope, review/coupon keluar, Redis & ORM dibuang. Fase 0: `package.json` (10 deps), `.gitignore`, `.env.example`, `src/config.js` (fail-fast), `src/db.js` (pg.Pool), `src/app.js` (helmet/cors/json, `/health`), `src/routes.js`, `src/middleware/error.js` (ApiError), `server.js` (graceful shutdown), `scripts/seed.js` (idempoten), `tests/app.test.js` (3 pass), `README.md` ditulis ulang (UTF-16 LE → UTF-8). `dbwebCourse`: `../database` di-mount ke `/docker-entrypoint-initdb.d`, kredensial pindah ke `.env`, `db-testing` dihapus, image dipin (`postgres:18`, `pgadmin4:9`), healthcheck + `depends_on: service_healthy`; diverifikasi `down -v` → `up -d` menghasilkan 15 tabel otomatis. **G1**: `lesson_progress.last_position_seconds` ditambah di DB + file SQL, divalidasi dengan menjalankan ketujuh file di database kosong (15 tabel, 8 kolom, CHECK benar). **G2** ditunda (opsi B). |
 | 9 Des 2026 | Fase 1 Auth + Fase 2 Courses API | Modul auth (5 endpoint, JWT 15m + refresh 7h HttpOnly cookie, rotasi), middleware auth/validate, 12 test. Modul courses (list/detail/curriculum, filter category/search/pagination, enrollment check), 8 test. Total 23 test pass. |
+| 10 Des 2026 | Fase 3 Cart & Wishlist | Modul cart (GET/POST/DELETE /api/cart) & wishlist (GET/POST/DELETE /api/wishlist), join courses untuk detail, idempoten via unique constraint, requireAuth, 20 test. Total 43 test pass. |
